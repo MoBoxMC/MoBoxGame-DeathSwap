@@ -1,6 +1,6 @@
 package org.moboxmc.MoBoxGame.DeathSwap.Integration;
 
-import org.moboxmc.MoBoxGame.Lib.MoBoxGameLib;
+import org.moboxmc.MoBoxGame.Lib.API.LibApi;
 import org.moboxmc.MoBoxGame.Lib.Platform.LibLogger;
 import org.moboxmc.MoBoxGame.Lib.Protocol.MessageType;
 import org.moboxmc.MoBoxGame.Lib.Protocol.NetworkMessage;
@@ -14,15 +14,15 @@ import java.util.UUID;
  * 通过 Lib 消息总线向代理发送比赛结束和返回大厅消息。
  */
 public final class ProxyBridge {
-    private final MoBoxGameLib lib;
+    private final LibApi lib;
     private final LibLogger logger;
 
-    public ProxyBridge(MoBoxGameLib lib) {
+    public ProxyBridge(LibApi lib,LibLogger logger) {
         if (lib == null) {
             throw new IllegalArgumentException("Lib 不能为空");
         }
         this.lib = lib;
-        this.logger = lib.getPlatform().getLogger();
+        this.logger = logger;
     }
 
     public boolean sendGameFinished(GameFinishedPayload payload,UUID sender) {

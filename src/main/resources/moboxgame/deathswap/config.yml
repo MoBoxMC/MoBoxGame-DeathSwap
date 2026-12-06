@@ -4,7 +4,7 @@
 # 配置结构版本，便于后续迁移。
 config-version: 1
 
-# 当前 Spigot 实例 ID，用于 Lib 日志和跨服消息来源。
+# 当前 Spigot 业务实例 ID，用于本地日志；应与共享 MoBoxGame-Lib 的 server-id 保持一致。
 server-id: "deathswap-01"
 
 # 房间与地图标识会写入 MOTD 机器行，不能包含竖线，长度不超过 32。
@@ -12,13 +12,8 @@ room:
   id: "01"
   map-id: "deathswap"
 
-# Lib 调试日志开关。
+# DeathSwap 本地 Lib Logger 调试日志开关。
 debug: false
-
-# Lib 跨服消息协议配置；修改 version 或 channel 后需要重启。
-protocol:
-  version: 1
-  channel: "moboxgame:network"
 
 # 消息文件名，必须位于插件数据目录内；修改后需要重启。
 messages:
@@ -127,12 +122,8 @@ points:
   # 是否使用 MoBoxGame-VIP 的倍率 API。
   vip-multiplier: true
 
-# 基于 MoBoxGame-Lib MotdCodec 的状态广播。
-motd:
-  # 是否修改服务器 MOTD。
-  enabled: true
-  # 是否在第二行写入 MBG 机器行；关闭后仅显示人类可读状态。
-  machine-line-enabled: true
+# MOTD 开关由共享 MoBoxGame-Lib 插件的 config.yml 管理。
+# 本插件仅从 LibApi 读取开关，并使用本地 messages.yml 提供人类可读文本。
 
 # 与 Proxy / 其他插件的集成。
 integration:

@@ -48,11 +48,12 @@
             <scope>provided</scope>
         </dependency>
 
-        <!-- Lib 核心与 Spigot 适配层随插件打包。 -->
+        <!-- Lib 由独立的 MoBoxGame-Lib 共享插件提供，只用于编译。 -->
         <dependency>
             <groupId>org.moboxmc</groupId>
             <artifactId>MoBoxGame-Lib-Spigot</artifactId>
             <version>${moboxgame.lib.version}</version>
+            <scope>provided</scope>
         </dependency>
 
         <!-- Level/VIP 是可选服务，编译期依赖，不随本插件打包。 -->
@@ -112,39 +113,6 @@
                         </manifestEntries>
                     </archive>
                 </configuration>
-            </plugin>
-            <plugin>
-                <groupId>org.apache.maven.plugins</groupId>
-                <artifactId>maven-shade-plugin</artifactId>
-                <version>3.5.3</version>
-                <executions>
-                    <execution>
-                        <phase>package</phase>
-                        <goals>
-                            <goal>shade</goal>
-                        </goals>
-                        <configuration>
-                            <createDependencyReducedPom>false</createDependencyReducedPom>
-                            <artifactSet>
-                                <includes>
-                                    <include>org.moboxmc:MoBoxGame-Lib-Core</include>
-                                    <include>org.moboxmc:MoBoxGame-Lib-Spigot</include>
-                                </includes>
-                            </artifactSet>
-                            <filters>
-                                <filter>
-                                    <artifact>*:*</artifact>
-                                    <excludes>
-                                        <exclude>META-INF/*.SF</exclude>
-                                        <exclude>META-INF/*.DSA</exclude>
-                                        <exclude>META-INF/*.RSA</exclude>
-                                        <exclude>META-INF/MANIFEST.MF</exclude>
-                                    </excludes>
-                                </filter>
-                            </filters>
-                        </configuration>
-                    </execution>
-                </executions>
             </plugin>
             <plugin>
                 <groupId>org.apache.maven.plugins</groupId>

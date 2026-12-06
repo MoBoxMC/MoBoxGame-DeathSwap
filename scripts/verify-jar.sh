@@ -15,6 +15,18 @@ if grep -q '^org/bukkit/' <<<"$entries"; then
   echo "Spigot API must not be shaded into the plugin JAR" >&2
   exit 1
 fi
+if grep -q '^org/moboxmc/MoBoxGame/Lib/' <<<"$entries"; then
+  echo "MoBoxGame-Lib must be provided by the shared plugin, not shaded" >&2
+  exit 1
+fi
+if grep -q '^org/moboxmc/MoBoxGame/Level/' <<<"$entries"; then
+  echo "MoBoxGame-Level API must not be shaded into the plugin JAR" >&2
+  exit 1
+fi
+if grep -q '^org/moboxmc/MoBoxGame/VIP/' <<<"$entries"; then
+  echo "MoBoxGame-VIP API must not be shaded into the plugin JAR" >&2
+  exit 1
+fi
 
 tmp_dir="$(mktemp -d)"
 trap 'rm -rf "$tmp_dir"' EXIT
@@ -32,4 +44,4 @@ if [[ "$count" -eq 0 ]]; then
   echo "No class files found in JAR" >&2
   exit 1
 fi
-echo "JAR compatibility check passed: $count classes, Java 8 bytecode, no Spigot API"
+echo "JAR compatibility check passed: $count classes, Java 8 bytecode, no shared dependency classes"

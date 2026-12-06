@@ -3,6 +3,7 @@ package org.moboxmc.MoBoxGame.DeathSwap.Motd;
 import org.bukkit.Bukkit;
 import org.moboxmc.MoBoxGame.DeathSwap.Config.DeathSwapSettings;
 import org.moboxmc.MoBoxGame.DeathSwap.Game.GamePhase;
+import org.moboxmc.MoBoxGame.Lib.API.LibApi;
 import org.moboxmc.MoBoxGame.Lib.Message.MessageService;
 import org.moboxmc.MoBoxGame.Lib.Model.GameState;
 import org.moboxmc.MoBoxGame.Lib.Model.MotdStatus;
@@ -17,12 +18,14 @@ public final class MotdService {
     private final MotdCodec codec;
     private final MessageService messages;
     private final LibLogger logger;
+    private final LibApi lib;
     private volatile DeathSwapSettings settings;
 
-    public MotdService(MotdCodec codec,MessageService messages,LibLogger logger,DeathSwapSettings settings) {
+    public MotdService(MotdCodec codec,MessageService messages,LibLogger logger,DeathSwapSettings settings,LibApi lib) {
         this.codec = codec;
         this.messages = messages;
         this.logger = logger;
+        this.lib = lib;
         this.settings = settings;
     }
 
@@ -38,7 +41,7 @@ public final class MotdService {
 
     public void offline(String matchId) {
         publish(GamePhase.WAITING,matchId,0,settings.getMaxPlayers());
-        if (!settings.isMotdEnabled()) {
+        if (!lib.isMotdEnabled()) {
             return;
         }
         try {
@@ -50,7 +53,7 @@ public final class MotdService {
     }
 
     private void publish(GamePhase phase,String matchId,int online,int configuredMax) {
-        if (!settings.isMotdEnabled()) {
+        if (!lib.isMotdEnabled()) {
             return;
         }
         int safeOnline = Math.max(0,online);
@@ -58,7 +61,7 @@ public final class MotdService {
         try {
             MotdStatus status = createStatus(toState(phase),matchId,safeOnline,max);
             String human = messages.get(humanKey(phase));
-            if (settings.isMotdMachineLineEnabled()) {
+            if (lib.isMotdMachineLineEnabled()) {
                 Bukkit.getServer().setMotd(human + "\n" + codec.encode(status));
             } else {
                 Bukkit.getServer().setMotd(human);

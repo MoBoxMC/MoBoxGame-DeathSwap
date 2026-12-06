@@ -6,6 +6,7 @@ description: MoBoxGame 死亡交换单房间小游戏
 author: MoBoxMC
 website: https://github.com/MoBoxMC/MoBoxGame-DeathSwap
 load: POSTWORLD
+depend: [MoBoxGame-Lib]
 softdepend: [MoBoxGame-Level, MoBoxGame-VIP]
 
 commands:

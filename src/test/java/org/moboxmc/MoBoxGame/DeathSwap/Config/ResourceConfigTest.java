@@ -9,6 +9,7 @@ import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.List;
 import java.util.Map;
 
 import static org.junit.Assert.assertEquals;
@@ -74,6 +75,13 @@ public class ResourceConfigTest {
         assertEquals("MoBoxGame-DeathSwap",root.get("name"));
         assertEquals("org.moboxmc.MoBoxGame.DeathSwap.MoBoxGameDeathSwap",root.get("main"));
         assertEquals("26.3",root.get("api-version"));
+        List<?> depend = (List<?>)root.get("depend");
+        assertNotNull(depend);
+        assertTrue(depend.contains("MoBoxGame-Lib"));
+        List<?> softDepend = (List<?>)root.get("softdepend");
+        assertNotNull(softDepend);
+        assertTrue(softDepend.contains("MoBoxGame-Level"));
+        assertTrue(softDepend.contains("MoBoxGame-VIP"));
     }
 
     private String resource(String name) throws Exception {

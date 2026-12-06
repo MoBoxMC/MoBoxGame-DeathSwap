@@ -7,7 +7,7 @@
 - 服务端 API：Spigot API `26.3-R0.1-SNAPSHOT`
 - 构建与运行 JDK：17
 - 源码风格：Java 8
-- 前置：MoBoxGame-Lib；可选 MoBoxGame-Level、MoBoxGame-VIP
+- 前置：独立部署的共享 `MoBoxGame-Lib` 插件；可选 MoBoxGame-Level、MoBoxGame-VIP
 
 ## 构建
 
@@ -17,7 +17,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\build.ps1 -JavaHome "C:\pa
 
 工作区构建默认使用 `..\.m2repo`。本机默认 JAVA_HOME 不是 JDK 17 时，请显式传入 `-JavaHome`。
 
-本地已验证：JDK 17.0.21.1、10 个单元测试通过、JAR 为 Java 8 字节码且未打包 Spigot API。当前缺少 `Spigot-26.3.jar`，真实服务端启动与客户端联调尚未执行。
+本地已验证：JDK 17.0.21.1、18 个单元测试通过、JAR 为 Java 8 字节码且不包含 Lib/Level/VIP/Spigot API。当前缺少 `Spigot-26.3.jar`，真实服务端启动与客户端联调尚未执行。
 
 ## 玩法
 
@@ -29,6 +29,13 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\build.ps1 -JavaHome "C:\pa
 
 - 开发文档：`../Plan/MoBoxGame-DeathSwap-开发文档.md`
 - 总体规划：`../Plan/总体开发规划.md`
+
+## 部署
+
+1. 将 `MoBoxGame-Lib-Spigot-*.jar` 放入服务端 `plugins/`。
+2. 启动并确认 `MoBoxGame-Lib` 成功注册 `LibApi`。
+3. 将 `MoBoxGame-DeathSwap.jar` 放入 `plugins/`。
+4. DeathSwap JAR 不包含 Lib、Level、VIP 或 Spigot API 类。
 
 ## 发布
 

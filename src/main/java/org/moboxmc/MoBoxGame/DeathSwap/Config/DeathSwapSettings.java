@@ -65,8 +65,6 @@ public final class DeathSwapSettings {
     private final long pointsWinner;
     private final boolean vipMultiplierEnabled;
 
-    private final boolean motdEnabled;
-    private final boolean motdMachineLineEnabled;
     private final boolean gameFinishedEnabled;
     private final boolean playerLeaveGameEnabled;
     private final boolean legacyPlayerLeaveWithoutMatchId;
@@ -132,8 +130,6 @@ public final class DeathSwapSettings {
         this.pointsWinner = config.getLong("points.winner",20L);
         this.vipMultiplierEnabled = config.getBoolean("points.vip-multiplier",true);
 
-        this.motdEnabled = config.getBoolean("motd.enabled",true);
-        this.motdMachineLineEnabled = config.getBoolean("motd.machine-line-enabled",true);
         this.gameFinishedEnabled = config.getBoolean("integration.game-finished",true);
         this.playerLeaveGameEnabled = config.getBoolean("integration.player-leave-game",true);
         this.legacyPlayerLeaveWithoutMatchId = config.getBoolean("integration.player-leave-game-allow-missing-match-id",true);
@@ -239,8 +235,6 @@ public final class DeathSwapSettings {
     public long getPointsPerKill() { return pointsPerKill; }
     public long getPointsWinner() { return pointsWinner; }
     public boolean isVipMultiplierEnabled() { return vipMultiplierEnabled; }
-    public boolean isMotdEnabled() { return motdEnabled; }
-    public boolean isMotdMachineLineEnabled() { return motdMachineLineEnabled; }
     public boolean isGameFinishedEnabled() { return gameFinishedEnabled; }
     public boolean isPlayerLeaveGameEnabled() { return playerLeaveGameEnabled; }
     public boolean isLegacyPlayerLeaveWithoutMatchId() { return legacyPlayerLeaveWithoutMatchId; }
