@@ -19,14 +19,20 @@ import org.moboxmc.MoBoxGame.Lib.Platform.LibScheduler;
 import org.moboxmc.MoBoxGame.Lib.Platform.LibTask;
 import org.moboxmc.MoBoxGame.Lib.Protocol.Payload.GameFinishedPayload;
 import org.moboxmc.MoBoxGame.Lib.Protocol.Payload.MatchPlayerResult;
+import org.moboxmc.MoBoxGame.Lib.Protocol.Payload.PlayerConnectPayload;
+import org.moboxmc.MoBoxGame.Lib.Protocol.Payload.PlayerLeaveGamePayload;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.HashMap;
+import java.util.Iterator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Random;
+import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * 单服务器单房间的死亡交换状态机。
@@ -45,6 +51,8 @@ public final class GameManager {
     private final VipMultiplierService vip;
     private final Random random;
     private final Map<UUID,Participant> participants;
+    private final Set<UUID> activeLeavingPlayers;
+    private final Map<UUID,ProxyConnection> pendingProxyConnections;
 
     private volatile DeathSwapSettings settings;
     private GamePhase phase;
@@ -55,7 +63,7 @@ public final class GameManager {
     private boolean swapWarningSent;
     private int endingRemaining;
     private int resetRemaining;
-    private String matchId;
+    private volatile String matchId;
     private long matchStartedAt;
     private long matchEndedAt;
     private boolean outcomeCommitted;
@@ -79,11 +87,14 @@ public final class GameManager {
         this.settings = settings;
         this.random = new Random();
         this.participants = new LinkedHashMap<UUID,Participant>();
+        this.activeLeavingPlayers = Collections.newSetFromMap(new ConcurrentHashMap<UUID,Boolean>());
+        this.pendingProxyConnections = new ConcurrentHashMap<UUID,ProxyConnection>();
         this.phase = GamePhase.WAITING;
     }
 
     public void start() {
         phase = GamePhase.WAITING;
+        matchId = MatchIdGenerator.next();
         world.applyWaitingRules();
         publishMotd();
         tickTask = scheduler.runSyncTimer(new Runnable() {
@@ -111,7 +122,7 @@ public final class GameManager {
             }
         }
         world.restoreOriginal();
-        motd.offline();
+        motd.offline(matchId);
         participants.clear();
     }
 
@@ -177,14 +188,127 @@ public final class GameManager {
 
     public MatchOutcome getLastOutcome() { return lastOutcome; }
 
+    /**
+     * Proxy 在传送前发送 PLAYER_CONNECT 时记录比赛上下文。该方法可从消息线程调用。
+     */
+    public void registerProxyConnection(PlayerConnectPayload payload) {
+        if (payload == null || payload.getPlayerUuid() == null || shuttingDown) {
+            return;
+        }
+        if (payload.getGameId() != null && !"deathswap".equalsIgnoreCase(payload.getGameId())) {
+            return;
+        }
+        if (payload.getRoomId() != null && !payload.getRoomId().isEmpty()
+                && !settings.getRoomId().equalsIgnoreCase(payload.getRoomId())) {
+            logger.warn("忽略房间不匹配的 PLAYER_CONNECT：" + payload.getRoomId());
+            return;
+        }
+        String proxyMatchId = payload.getMatchId();
+        if (proxyMatchId != null && !proxyMatchId.isEmpty() && !MatchIdGenerator.isValid(proxyMatchId)) {
+            logger.warn("PLAYER_CONNECT 携带了非法 matchId：" + proxyMatchId);
+            proxyMatchId = null;
+        } else if (proxyMatchId != null) {
+            proxyMatchId = proxyMatchId.trim();
+        }
+        pendingProxyConnections.put(payload.getPlayerUuid(),
+                new ProxyConnection(proxyMatchId,payload.isReconnect(),System.currentTimeMillis()));
+        logger.debug("记录 PLAYER_CONNECT 上下文：" + payload.getPlayerUuid() + " / " + proxyMatchId
+                + " / reconnect=" + payload.isReconnect());
+    }
+
+    /**
+     * 标记玩家由 Proxy 主动带离游戏。该方法可从消息线程调用，真正淘汰在主线程完成。
+     */
+    public void markActiveLeave(UUID playerId) {
+        if (playerId != null) {
+            activeLeavingPlayers.add(playerId);
+        }
+    }
+
+    /**
+     * MessageBus 异步收到 PLAYER_LEAVE_GAME 后立即留下主动离开标记，并切回主线程处理。
+     */
+    public void receivePlayerLeaveGame(final PlayerLeaveGamePayload payload) {
+        if (!settings.isPlayerLeaveGameEnabled() || payload == null || payload.getPlayerUuid() == null) {
+            return;
+        }
+        if (payload.getGameId() != null && !"deathswap".equalsIgnoreCase(payload.getGameId())) {
+            return;
+        }
+        if (payload.getRoomId() != null && !payload.getRoomId().isEmpty()
+                && !settings.getRoomId().equalsIgnoreCase(payload.getRoomId())) {
+            logger.warn("忽略房间不匹配的 PLAYER_LEAVE_GAME：" + payload.getRoomId());
+            return;
+        }
+        final UUID playerId = payload.getPlayerUuid();
+        String parsedLeaveMatchId = payload.getMatchId();
+        if (parsedLeaveMatchId != null) {
+            parsedLeaveMatchId = parsedLeaveMatchId.trim();
+            if (!parsedLeaveMatchId.isEmpty() && !MatchIdGenerator.isValid(parsedLeaveMatchId)) {
+                logger.warn("PLAYER_LEAVE_GAME 携带了非法 matchId：" + parsedLeaveMatchId);
+                return;
+            }
+        }
+        final String leaveMatchId = parsedLeaveMatchId;
+        if (leaveMatchId != null && !leaveMatchId.isEmpty() && matchId != null
+                && !leaveMatchId.equals(matchId)) {
+            logger.info("忽略旧比赛 PLAYER_LEAVE_GAME 上下文：" + playerId + " / " + leaveMatchId);
+            return;
+        }
+        final String reason = payload.getReason() == null ? "proxy" : payload.getReason();
+        markActiveLeave(playerId);
+        scheduler.runSync(new Runnable() {
+            @Override
+            public void run() {
+                handlePlayerLeaveGame(playerId,leaveMatchId,reason);
+            }
+        });
+    }
+
+    /**
+     * 处理 PLAYER_LEAVE_GAME。必须在主线程调用。
+     */
+    public void handlePlayerLeaveGame(UUID playerId,String leaveMatchId,String reason) {
+        if (playerId == null) {
+            return;
+        }
+        activeLeavingPlayers.remove(playerId);
+        if (leaveMatchId != null && !leaveMatchId.isEmpty() && matchId != null
+                && !leaveMatchId.equals(matchId)) {
+            logger.info("忽略旧比赛 PLAYER_LEAVE_GAME：" + playerId + " / " + leaveMatchId
+                    + "，当前 " + matchId);
+            return;
+        }
+        Participant participant = participants.get(playerId);
+        if (participant == null) {
+            return;
+        }
+        Player player = Bukkit.getPlayer(playerId);
+        applyActiveLeave(participant,player,reason);
+    }
+
     public void playerJoined(Player player) {
         if (player == null || shuttingDown) {
+            return;
+        }
+        ProxyConnection connection = consumeProxyConnection(player.getUniqueId());
+        if (connection != null) {
+            logger.debug("玩家 " + player.getName() + " 进入房间，Proxy matchId=" + connection.matchId
+                    + " reconnect=" + connection.reconnect);
+        }
+        if (connection != null && connection.matchId != null && matchId != null
+                && !connection.matchId.equals(matchId)) {
+            rejectStaleConnection(player,connection.matchId);
             return;
         }
         Participant existing = participants.get(player.getUniqueId());
         if (existing != null) {
             if (phase == GamePhase.RUNNING && existing.getStatus() == ParticipantStatus.RECONNECTING) {
-                reconnect(player,existing);
+                if (canRestoreReconnect(existing)) {
+                    reconnect(player,existing);
+                } else {
+                    rejectStaleReconnect(player,existing);
+                }
                 return;
             }
             if (phase == GamePhase.WAITING || phase == GamePhase.COUNTDOWN) {
@@ -222,11 +346,18 @@ public final class GameManager {
             return;
         }
         Participant participant = participants.get(player.getUniqueId());
+        if (activeLeavingPlayers.remove(player.getUniqueId())) {
+            if (participant != null) {
+                applyActiveLeave(participant,player,"proxy-active-leave");
+            }
+            return;
+        }
         if (participant == null) {
             return;
         }
         if (phase == GamePhase.WAITING || phase == GamePhase.COUNTDOWN) {
             participants.remove(player.getUniqueId());
+            participant.clearReconnectState();
             broadcast("player.left",participant.getName(),String.valueOf(participants.size()));
             if (phase == GamePhase.COUNTDOWN && participants.size() < settings.getMinPlayers()) {
                 cancelCountdown();
@@ -237,7 +368,9 @@ public final class GameManager {
         if (phase == GamePhase.RUNNING && participant.getStatus() == ParticipantStatus.ALIVE) {
             participant.setStatus(ParticipantStatus.RECONNECTING);
             participant.setDisconnectedAt(System.currentTimeMillis());
+            participant.setDisconnectedMatchId(matchId);
             participant.setLastKnownLocation(player.getLocation());
+            participant.setReconnectSnapshot(PlayerSnapshot.capture(player));
             broadcast("player.disconnected",participant.getName(),String.valueOf(settings.getReconnectGraceSeconds()));
             publishMotd();
         }
@@ -357,22 +490,22 @@ public final class GameManager {
         }
         if (phase == GamePhase.WAITING || phase == GamePhase.COUNTDOWN) {
             participants.remove(player.getUniqueId());
+            participant.clearReconnectState();
             restoreParticipant(player,participant);
             broadcast("player.left",participant.getName(),String.valueOf(participants.size()));
             if (phase == GamePhase.COUNTDOWN && participants.size() < settings.getMinPlayers()) {
                 cancelCountdown();
             }
+            activeLeavingPlayers.add(player.getUniqueId());
             returnToLobby(player,settings.getReturnToLobbyReason());
             publishMotd();
             return true;
         }
         if (phase == GamePhase.RUNNING && (participant.getStatus() == ParticipantStatus.ALIVE
                 || participant.getStatus() == ParticipantStatus.RECONNECTING)) {
-            participant.setStatus(ParticipantStatus.ELIMINATED);
-            broadcast("player.voluntary-leave",participant.getName());
-            restoreParticipant(player,participant);
+            activeLeavingPlayers.add(player.getUniqueId());
+            applyActiveLeave(participant,player,"command-leave");
             returnToLobby(player,settings.getReturnToLobbyReason());
-            evaluateLater();
             return true;
         }
         return false;
@@ -429,6 +562,7 @@ public final class GameManager {
             return;
         }
         try {
+            prunePendingConnections();
             if (phase == GamePhase.COUNTDOWN) {
                 tickCountdown();
             } else if (phase == GamePhase.RUNNING) {
@@ -556,7 +690,9 @@ public final class GameManager {
             return;
         }
         phase = GamePhase.RUNNING;
-        matchId = UUID.randomUUID().toString();
+        if (!MatchIdGenerator.isValid(matchId)) {
+            matchId = MatchIdGenerator.next();
+        }
         matchStartedAt = System.currentTimeMillis();
         matchEndedAt = 0L;
         outcomeCommitted = false;
@@ -676,36 +812,137 @@ public final class GameManager {
             }
         }
         for (Participant participant : expired) {
+            participant.clearReconnectState();
             participant.setStatus(ParticipantStatus.ELIMINATED);
             broadcast("player.reconnect-timeout",participant.getName());
         }
     }
 
     private void reconnect(Player player,Participant participant) {
-        long now = System.currentTimeMillis();
-        long graceMillis = Math.max(0L,settings.getReconnectGraceSeconds() * 1000L);
-        if (now - participant.getDisconnectedAt() > graceMillis) {
-            participant.setStatus(ParticipantStatus.ELIMINATED);
-            broadcast("player.reconnect-timeout",participant.getName());
-            player.setGameMode(GameMode.SPECTATOR);
-            player.teleport(world.waitingSpawn());
-            send(player,"player.late-reconnect");
-            evaluateLater();
-            return;
+        PlayerSnapshot reconnectSnapshot = participant.getReconnectSnapshot();
+        if (reconnectSnapshot != null) {
+            reconnectSnapshot.restore(player);
         }
         participant.setStatus(ParticipantStatus.ALIVE);
-        participant.setDisconnectedAt(0L);
+        Location location = participant.getLastKnownLocation();
+        participant.clearReconnectState();
         player.setGameMode(GameMode.SURVIVAL);
         player.setInvulnerable(false);
-        Location location = participant.getLastKnownLocation();
         player.teleport(location == null ? world.waitingSpawn() : location);
         send(player,"player.reconnected",String.valueOf(settings.getReconnectGraceSeconds()));
+        send(player,"player.reconnect-restored");
         broadcast("player.reconnected-broadcast",participant.getName());
         playSound(player,settings.getSoundSwapped(),0.8F,1.2F);
         publishMotd();
     }
 
+    private boolean canRestoreReconnect(Participant participant) {
+        if (phase != GamePhase.RUNNING || participant.getStatus() != ParticipantStatus.RECONNECTING) {
+            return false;
+        }
+        return ReconnectPolicy.canRestore(settings.isRequireMatchIdReconnect(),matchId,
+                participant.getDisconnectedMatchId(),participant.getDisconnectedAt(),
+                System.currentTimeMillis(),settings.getReconnectGraceSeconds());
+    }
+
+    private void rejectStaleReconnect(Player player,Participant participant) {
+        participant.clearReconnectState();
+        participant.setStatus(ParticipantStatus.ELIMINATED);
+        send(player,"player.reconnect-match-mismatch");
+        logger.warn("玩家 " + player.getName() + " 的重连 matchId 与当前房间不一致，拒绝恢复旧比赛");
+        if (phase == GamePhase.RUNNING) {
+            broadcast("player.reconnect-match-mismatch-broadcast",participant.getName());
+            player.setGameMode(GameMode.SPECTATOR);
+            player.teleport(world.waitingSpawn());
+            evaluateOutcome();
+        } else {
+            player.setGameMode(GameMode.SPECTATOR);
+            player.teleport(world.waitingSpawn());
+            if (settings.isReturnToLobbyEnabled()) {
+                returnToLobby(player,settings.getReturnToLobbyReason());
+            }
+        }
+        publishMotd();
+    }
+
+    private void rejectStaleConnection(Player player,String proxyMatchId) {
+        Participant participant = participants.get(player.getUniqueId());
+        if (participant != null) {
+            participant.clearReconnectState();
+            participant.setStatus(ParticipantStatus.ELIMINATED);
+        }
+        send(player,"player.reconnect-match-mismatch");
+        logger.warn("玩家 " + player.getName() + " 的 Proxy matchId " + proxyMatchId
+                + " 与当前房间 " + matchId + " 不一致，拒绝恢复比赛");
+        player.setGameMode(GameMode.SPECTATOR);
+        player.teleport(world.waitingSpawn());
+        if (settings.isReturnToLobbyEnabled()) {
+            returnToLobby(player,settings.getReturnToLobbyReason());
+        }
+        if (phase == GamePhase.RUNNING) {
+            evaluateOutcome();
+        }
+        publishMotd();
+    }
+
+    private void applyActiveLeave(Participant participant,Player player,String reason) {
+        participant.clearReconnectState();
+        if (phase == GamePhase.WAITING || phase == GamePhase.COUNTDOWN) {
+            participants.remove(participant.getUuid());
+            if (player != null && player.isOnline()) {
+                restoreParticipant(player,participant);
+            }
+            broadcast("player.left",participant.getName(),String.valueOf(participants.size()));
+            if (phase == GamePhase.COUNTDOWN && participants.size() < settings.getMinPlayers()) {
+                cancelCountdown();
+            }
+            publishMotd();
+            return;
+        }
+        if (phase == GamePhase.RUNNING && (participant.getStatus() == ParticipantStatus.ALIVE
+                || participant.getStatus() == ParticipantStatus.RECONNECTING)) {
+            participant.setStatus(ParticipantStatus.ELIMINATED);
+            broadcast("player.active-leave",participant.getName());
+            if (player != null && player.isOnline()) {
+                restoreParticipant(player,participant);
+            }
+            logger.info("玩家 " + participant.getName() + " 主动离开游戏，原因 " + reason);
+            publishMotd();
+            evaluateOutcome();
+            return;
+        }
+        if (phase == GamePhase.ENDING || phase == GamePhase.RESETTING) {
+            participant.setStatus(ParticipantStatus.ELIMINATED);
+            if (player != null && player.isOnline() && !returnIssued) {
+                restoreParticipant(player,participant);
+            }
+            logger.info("玩家 " + participant.getName() + " 在结算阶段主动离开游戏，原因 " + reason);
+        }
+    }
+
+    private void prunePendingConnections() {
+        long threshold = System.currentTimeMillis() - 60000L;
+        Iterator<Map.Entry<UUID,ProxyConnection>> iterator = pendingProxyConnections.entrySet().iterator();
+        while (iterator.hasNext()) {
+            Map.Entry<UUID,ProxyConnection> entry = iterator.next();
+            if (entry.getValue().receivedAt < threshold) {
+                iterator.remove();
+            }
+        }
+    }
+    private ProxyConnection consumeProxyConnection(UUID playerId) {
+        ProxyConnection connection = pendingProxyConnections.remove(playerId);
+        if (connection == null) {
+            return null;
+        }
+        if (System.currentTimeMillis() - connection.receivedAt > 60000L) {
+            return null;
+        }
+        return connection;
+    }
+
     private void eliminate(Participant participant,String reason,String killerName) {
+        participant.clearReconnectState();
         participant.setStatus(ParticipantStatus.ELIMINATED);
         broadcast("player.eliminated",participant.getName(),killerName == null || killerName.isEmpty() ? "环境" : killerName);
         logger.info("玩家 " + participant.getName() + " 被淘汰，原因 " + reason);
@@ -869,7 +1106,9 @@ public final class GameManager {
             }
         }
         participants.clear();
-        matchId = null;
+        activeLeavingPlayers.clear();
+        pendingProxyConnections.clear();
+        matchId = MatchIdGenerator.next();
         matchStartedAt = 0L;
         matchEndedAt = 0L;
         countdownRemaining = 0;
@@ -993,7 +1232,7 @@ public final class GameManager {
     }
 
     private void publishMotd() {
-        motd.update(phase,Bukkit.getOnlinePlayers().size());
+        motd.update(phase,matchId,Bukkit.getOnlinePlayers().size());
     }
 
     private void broadcast(String key,Object... args) {
@@ -1014,6 +1253,18 @@ public final class GameManager {
             player.playSound(player.getLocation(),sound,volume,pitch);
         } catch (RuntimeException e) {
             logger.warn("播放音效 " + sound + " 失败：" + e.getMessage());
+        }
+    }
+
+    private static final class ProxyConnection {
+        private final String matchId;
+        private final boolean reconnect;
+        private final long receivedAt;
+
+        private ProxyConnection(String matchId,boolean reconnect,long receivedAt) {
+            this.matchId = matchId;
+            this.reconnect = reconnect;
+            this.receivedAt = receivedAt;
         }
     }
 }

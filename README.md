@@ -23,6 +23,8 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\build.ps1 -JavaHome "C:\pa
 
 等待人数达到最低值后开始倒计时。安全时间结束后按随机间隔预警并交换存活玩家的位置。死亡或退出宽限超时即淘汰，最后一名存活玩家获胜；全员淘汰时按无人获胜结算。
 
+每个等待周期生成 8 位大写 Base36 `matchId` 并通过 Lib MOTD 上报。普通断线在宽限期内可凭同一 matchId 恢复比赛状态；Proxy 的 `/lobby` 主动离开通过 `PLAYER_LEAVE_GAME` 直接淘汰，不建立重连。
+
 ## 文档
 
 - 开发文档：`../Plan/MoBoxGame-DeathSwap-开发文档.md`

@@ -30,6 +30,8 @@ public class ResourceConfigTest {
             assertEquals(12,settings.getMaxPlayers());
             assertEquals("world",settings.getWorldName());
             assertTrue(settings.isReturnToLobbyEnabled());
+            assertTrue(settings.isRequireMatchIdReconnect());
+            assertTrue(settings.isPlayerLeaveGameEnabled());
         } finally {
             Files.deleteIfExists(temp);
         }

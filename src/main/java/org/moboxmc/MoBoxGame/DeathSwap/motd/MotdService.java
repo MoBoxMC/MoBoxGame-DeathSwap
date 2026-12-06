@@ -32,31 +32,31 @@ public final class MotdService {
         }
     }
 
-    public void update(GamePhase phase,int online) {
-        publish(phase,online,settings.getMaxPlayers());
+    public void update(GamePhase phase,String matchId,int online) {
+        publish(phase,matchId,online,settings.getMaxPlayers());
     }
 
-    public void offline() {
-        publish(GamePhase.WAITING,0,settings.getMaxPlayers());
+    public void offline(String matchId) {
+        publish(GamePhase.WAITING,matchId,0,settings.getMaxPlayers());
         if (!settings.isMotdEnabled()) {
             return;
         }
         try {
-            MotdStatus status = createStatus(GameState.OFFLINE,0,settings.getMaxPlayers());
+            MotdStatus status = createStatus(GameState.OFFLINE,matchId,0,settings.getMaxPlayers());
             Bukkit.getServer().setMotd(messages.get("motd.offline") + "\n" + codec.encode(status));
         } catch (RuntimeException e) {
             logger.warn("发布离线 MOTD 失败：" + e.getMessage());
         }
     }
 
-    private void publish(GamePhase phase,int online,int configuredMax) {
+    private void publish(GamePhase phase,String matchId,int online,int configuredMax) {
         if (!settings.isMotdEnabled()) {
             return;
         }
         int safeOnline = Math.max(0,online);
         int max = Math.max(safeOnline,Math.max(1,configuredMax));
         try {
-            MotdStatus status = createStatus(toState(phase),safeOnline,max);
+            MotdStatus status = createStatus(toState(phase),matchId,safeOnline,max);
             String human = messages.get(humanKey(phase));
             if (settings.isMotdMachineLineEnabled()) {
                 Bukkit.getServer().setMotd(human + "\n" + codec.encode(status));
@@ -68,7 +68,7 @@ public final class MotdService {
         }
     }
 
-    private MotdStatus createStatus(GameState state,int online,int max) {
+    private MotdStatus createStatus(GameState state,String matchId,int online,int max) {
         MotdStatus status = new MotdStatus();
         status.setServerType(ServerType.GAME);
         status.setGameId("deathswap");
@@ -78,6 +78,7 @@ public final class MotdService {
         status.setReserved(0);
         status.setMax(max);
         status.setMapId(settings.getMapId());
+        status.setMatchId(matchId);
         return status;
     }
 

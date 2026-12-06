@@ -35,6 +35,11 @@ game:
   # 游戏中掉线后的重连宽限秒数，超时即淘汰。
   reconnect-grace-seconds: 180
 
+# 重连校验。
+reconnect:
+  # 重连时必须与当前 MOTD/比赛 matchId 一致；不一致时不得恢复旧比赛。
+  require-match-id: true
+
 # 位置交换规则。
 swap:
   # 开局后的安全时间，期间不触发交换。
@@ -133,6 +138,8 @@ motd:
 integration:
   # 是否发送 Lib GAME_FINISHED 消息。
   game-finished: true
+  # 是否接收 Lib PLAYER_LEAVE_GAME 主动离开游戏消息。
+  player-leave-game: true
   # 是否通过 Lib RETURN_TO_LOBBY 消息让玩家回到大厅。
   return-to-lobby:
     enabled: true

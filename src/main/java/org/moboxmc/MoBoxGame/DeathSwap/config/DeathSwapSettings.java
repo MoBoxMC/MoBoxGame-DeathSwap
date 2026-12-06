@@ -16,6 +16,7 @@ public final class DeathSwapSettings {
     private final int maxPlayers;
     private final int countdownSeconds;
     private final int reconnectGraceSeconds;
+    private final boolean requireMatchIdReconnect;
     private final int safeTimeSeconds;
     private final int swapIntervalMinSeconds;
     private final int swapIntervalMaxSeconds;
@@ -67,6 +68,7 @@ public final class DeathSwapSettings {
     private final boolean motdEnabled;
     private final boolean motdMachineLineEnabled;
     private final boolean gameFinishedEnabled;
+    private final boolean playerLeaveGameEnabled;
     private final boolean returnToLobbyEnabled;
     private final String returnToLobbyReason;
 
@@ -80,6 +82,7 @@ public final class DeathSwapSettings {
         this.maxPlayers = config.getInt("game.max-players",12);
         this.countdownSeconds = config.getInt("game.countdown-seconds",30);
         this.reconnectGraceSeconds = config.getInt("game.reconnect-grace-seconds",180);
+        this.requireMatchIdReconnect = config.getBoolean("reconnect.require-match-id",true);
         this.safeTimeSeconds = config.getInt("swap.safe-time-seconds",120);
         this.swapIntervalMinSeconds = config.getInt("swap.interval-min-seconds",60);
         this.swapIntervalMaxSeconds = config.getInt("swap.interval-max-seconds",120);
@@ -131,6 +134,7 @@ public final class DeathSwapSettings {
         this.motdEnabled = config.getBoolean("motd.enabled",true);
         this.motdMachineLineEnabled = config.getBoolean("motd.machine-line-enabled",true);
         this.gameFinishedEnabled = config.getBoolean("integration.game-finished",true);
+        this.playerLeaveGameEnabled = config.getBoolean("integration.player-leave-game",true);
         this.returnToLobbyEnabled = config.getBoolean("integration.return-to-lobby.enabled",true);
         this.returnToLobbyReason = config.getString("integration.return-to-lobby.reason","deathswap-finished");
 
@@ -189,6 +193,7 @@ public final class DeathSwapSettings {
     public int getMaxPlayers() { return maxPlayers; }
     public int getCountdownSeconds() { return countdownSeconds; }
     public int getReconnectGraceSeconds() { return reconnectGraceSeconds; }
+    public boolean isRequireMatchIdReconnect() { return requireMatchIdReconnect; }
     public int getSafeTimeSeconds() { return safeTimeSeconds; }
     public int getSwapIntervalMinSeconds() { return swapIntervalMinSeconds; }
     public int getSwapIntervalMaxSeconds() { return swapIntervalMaxSeconds; }
@@ -235,6 +240,7 @@ public final class DeathSwapSettings {
     public boolean isMotdEnabled() { return motdEnabled; }
     public boolean isMotdMachineLineEnabled() { return motdMachineLineEnabled; }
     public boolean isGameFinishedEnabled() { return gameFinishedEnabled; }
+    public boolean isPlayerLeaveGameEnabled() { return playerLeaveGameEnabled; }
     public boolean isReturnToLobbyEnabled() { return returnToLobbyEnabled; }
     public String getReturnToLobbyReason() { return returnToLobbyReason; }
 }

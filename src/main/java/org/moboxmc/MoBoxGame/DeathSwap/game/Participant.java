@@ -13,6 +13,8 @@ public final class Participant {
     private final String name;
     private ParticipantStatus status;
     private PlayerSnapshot originalSnapshot;
+    private PlayerSnapshot reconnectSnapshot;
+    private String disconnectedMatchId;
     private Location lastKnownLocation;
     private long disconnectedAt;
     private int kills;
@@ -61,6 +63,22 @@ public final class Participant {
         this.originalSnapshot = originalSnapshot;
     }
 
+    public PlayerSnapshot getReconnectSnapshot() {
+        return reconnectSnapshot;
+    }
+
+    public void setReconnectSnapshot(PlayerSnapshot reconnectSnapshot) {
+        this.reconnectSnapshot = reconnectSnapshot;
+    }
+
+    public String getDisconnectedMatchId() {
+        return disconnectedMatchId;
+    }
+
+    public void setDisconnectedMatchId(String disconnectedMatchId) {
+        this.disconnectedMatchId = disconnectedMatchId;
+    }
+
     public Location getLastKnownLocation() {
         return lastKnownLocation == null ? null : lastKnownLocation.clone();
     }
@@ -75,6 +93,12 @@ public final class Participant {
 
     public void setDisconnectedAt(long disconnectedAt) {
         this.disconnectedAt = disconnectedAt;
+    }
+
+    public void clearReconnectState() {
+        this.reconnectSnapshot = null;
+        this.disconnectedMatchId = null;
+        this.disconnectedAt = 0L;
     }
 
     public int getKills() {

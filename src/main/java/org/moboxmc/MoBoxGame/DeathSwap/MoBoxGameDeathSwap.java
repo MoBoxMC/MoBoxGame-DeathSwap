@@ -6,6 +6,7 @@ import org.bukkit.plugin.java.JavaPlugin;
 import org.moboxmc.MoBoxGame.DeathSwap.command.DeathSwapCommand;
 import org.moboxmc.MoBoxGame.DeathSwap.config.DeathSwapSettings;
 import org.moboxmc.MoBoxGame.DeathSwap.game.GameManager;
+import org.moboxmc.MoBoxGame.DeathSwap.integration.GameMessageHandler;
 import org.moboxmc.MoBoxGame.DeathSwap.integration.LevelPointService;
 import org.moboxmc.MoBoxGame.DeathSwap.integration.ProxyBridge;
 import org.moboxmc.MoBoxGame.DeathSwap.integration.VipMultiplierService;
@@ -15,6 +16,7 @@ import org.moboxmc.MoBoxGame.DeathSwap.world.WorldController;
 import org.moboxmc.MoBoxGame.Lib.Config.ConfigException;
 import org.moboxmc.MoBoxGame.Lib.Config.YamlConfigService;
 import org.moboxmc.MoBoxGame.Lib.MoBoxGameLib;
+import org.moboxmc.MoBoxGame.Lib.Protocol.MessageType;
 import org.moboxmc.MoBoxGame.Lib.Spigot.SpigotPlatformAdapter;
 
 import java.util.logging.Level;
@@ -54,6 +56,9 @@ public final class MoBoxGameDeathSwap extends JavaPlugin {
             motdService = new MotdService(lib.getMotdCodec(),lib.getMessages(),platform.getLogger(),settings);
             gameManager = new GameManager(this,lib.getMessages(),platform.getScheduler(),platform.getLogger(),
                     worldController,motdService,proxyBridge,levelPointService,vipMultiplierService,settings);
+            GameMessageHandler messageHandler = new GameMessageHandler(gameManager,lib.getPayloadCodec(),platform.getLogger());
+            lib.getMessageBus().register(MessageType.PLAYER_CONNECT,messageHandler);
+            lib.getMessageBus().register(MessageType.PLAYER_LEAVE_GAME,messageHandler);
 
             DeathSwapCommand command = new DeathSwapCommand(this,gameManager,lib.getMessages());
             PluginCommand pluginCommand = getCommand("mobogame-deathswap");
