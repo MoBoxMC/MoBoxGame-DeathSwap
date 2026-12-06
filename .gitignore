@@ -14,3 +14,4 @@ Thumbs.db
 logs/
 .env
 *.local
+dependencies/

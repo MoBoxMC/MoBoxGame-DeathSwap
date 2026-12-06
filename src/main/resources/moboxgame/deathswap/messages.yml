@@ -1,0 +1,97 @@
+# MoBoxGame-DeathSwap 中文消息文件
+# 支持 & 颜色代码、{0} 位置参数和 {name} 命名参数。
+# 所有玩家可见文本均在此维护；修改后可由 /mbds reload 热重载。
+
+prefix: "&b[死亡交换] &r"
+
+general:
+  no-permission: "&c你没有执行这个操作的权限"
+  player-only: "&c该命令只能由玩家执行"
+  unknown-command: "&c未知子命令，请使用 /mbds help 查看帮助"
+  reload-success: "&a配置与消息已重新加载"
+
+help:
+  lines:
+    - "&b/mbds status &7查看房间状态"
+    - "&b/mbds leave &7主动离开房间并返回大厅"
+    - "&b/mbds help &7查看帮助"
+  admin-lines:
+    - "&c/mbds start &7强制开始比赛"
+    - "&c/mbds stop &7强制结束当前比赛"
+    - "&c/mbds swap &7立即执行一次交换"
+    - "&c/mbds finish <玩家> &7指定玩家获胜并结算"
+    - "&c/mbds debug &7查看调试状态"
+    - "&c/mbds reload &7在等待阶段热重载"
+
+command:
+  status-line: "&7{0}"
+  leave-unavailable: "&c当前阶段无法主动离场"
+  start-failed: "&c开始失败：当前阶段不允许或等待玩家不足 2 人"
+  start-success: "&a已强制开始比赛"
+  stop-failed: "&c当前没有可停止的比赛"
+  stop-success: "&a已停止当前比赛"
+  swap-failed: "&c只有比赛运行中才能强制交换"
+  swap-success: "&a已强制触发一次交换"
+  usage-finish: "&c用法：/mbds finish <玩家>"
+  finish-failed: "&c玩家 {0} 不在比赛存活名单中"
+  finish-success: "&a已指定 {0} 获胜并进入结算"
+  reload-busy: "&c只有等待阶段可以重载配置；世界名称变化仍需要重启"
+
+motd:
+  waiting: "&bMoBoxGame &7| &a死亡交换等待中"
+  countdown: "&bMoBoxGame &7| &e死亡交换准备中"
+  running: "&bMoBoxGame &7| &c死亡交换进行中"
+  ending: "&bMoBoxGame &7| &7死亡交换结算中"
+  resetting: "&bMoBoxGame &7| &7死亡交换重置中"
+  offline: "&bMoBoxGame &7| &c死亡交换维护中"
+
+player:
+  joined: "&a你已加入死亡交换房间，当前 {0}/{1}"
+  joined-broadcast: "&e{0} &a加入房间，当前 &e{1}/{2}"
+  room-full: "&c房间已满，正在返回大厅"
+  join-rejected: "&c比赛正在进行或正在重置，无法加入"
+  left: "&e{0} &7离开房间，当前 &e{1} 人"
+  disconnected: "&e{0} &c已掉线，将在 &e{1} 秒 &c内保留重连资格"
+  reconnect-timeout: "&c{0} 重连超时，已被淘汰"
+  late-reconnect: "&c你的重连宽限已超时，本局只能观战"
+  reconnected: "&a重连成功，你还有约 {0} 秒的宽限记录已恢复"
+  reconnected-broadcast: "&e{0} &a已重新连接"
+  eliminated: "&c{0} 已被淘汰，最后一击来源：&e{1}"
+  voluntary-leave: "&e{0} &c主动离开比赛，已被淘汰"
+  death-message: "&7{0} 被 {1} 淘汰"
+
+countdown:
+  started: "&a人数已满足，将在 &e{0} 秒 &a后开始游戏"
+  chat: "&e{0} 秒后开始死亡交换"
+  cancelled: "&c人数不足，开始倒计时已取消"
+
+game:
+  started: "&a死亡交换开始！本局 &e{0} &a名玩家，开始方式：&e{1}"
+  not-enough-players: "&c玩家不足，无法开始比赛"
+  safe-time: "&a安全时间 &e{0} 秒 &a，期间不会交换位置"
+  safe-time-ended: "&c安全时间结束，PvP 已开放，交换计时开始"
+  winner: "&6&l{0} &e存活到了最后，获得胜利！"
+  no-winner: "&7全员淘汰或比赛被终止，本局无人获胜"
+  winner-title: "&6{0} 获胜"
+  winner-subtitle: "&e存活到了最后"
+  no-winner-title: "&7本局结束"
+  no-winner-subtitle: "&c无人获胜"
+  returning: "&a本局结算完成，正在返回大厅"
+
+swap:
+  warning: "&c警告：&e{0} 秒后交换所有存活玩家的位置！"
+  warning-title: "&c交换即将发生"
+  warning-subtitle: "&e{0} 秒后交换位置"
+  countdown: "&e{0} 秒后交换位置"
+  done-title: "&d位置已交换"
+  done-subtitle: "&e小心脚下的地形"
+  done: "&d位置交换完成，共交换 &e{0} &d组玩家"
+  admin-forced: "&c管理员强制交换了 &e{0} &c组玩家"
+  not-enough-players: "&e存活玩家不足 2 人，本轮不执行交换"
+  odd-player: "&e存活人数为奇数，有 1 名玩家本轮位置保持不变"
+
+points:
+  reward: "&a本局获得 &e{0} &a积分，击杀 &e{1} &a次"
+
+death:
+  message: "&7{0} 被 {1} 淘汰"

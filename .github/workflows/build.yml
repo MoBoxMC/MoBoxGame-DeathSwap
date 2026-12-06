@@ -1,0 +1,66 @@
+name: build
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout DeathSwap
+        uses: actions/checkout@v4
+
+      - name: Checkout MoBoxGame-Lib
+        uses: actions/checkout@v4
+        with:
+          repository: MoBoxMC/MoBoxGame-Lib
+          path: dependencies/MoBoxGame-Lib
+
+      - name: Checkout MoBoxGame-Level
+        uses: actions/checkout@v4
+        with:
+          repository: MoBoxMC/MoBoxGame-Level
+          path: dependencies/MoBoxGame-Level
+
+      - name: Checkout MoBoxGame-VIP
+        uses: actions/checkout@v4
+        with:
+          repository: MoBoxMC/MoBoxGame-VIP
+          path: dependencies/MoBoxGame-VIP
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+          cache: maven
+
+      - name: Install framework dependencies
+        run: |
+          mvn -B -f dependencies/MoBoxGame-Lib/pom.xml install
+          mvn -B -f dependencies/MoBoxGame-Level/pom.xml install
+          mvn -B -f dependencies/MoBoxGame-VIP/pom.xml install
+
+      - name: Build and test
+        run: |
+          chmod +x mvnw scripts/verify-jar.sh
+          ./mvnw -B clean verify
+          ./scripts/verify-jar.sh target/MoBoxGame-DeathSwap.jar
+
+      - name: Upload test reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-reports
+          path: target/surefire-reports/**
+          if-no-files-found: ignore
+
+      - name: Upload plugin JAR
+        uses: actions/upload-artifact@v4
+        with:
+          name: MoBoxGame-DeathSwap
+          path: target/MoBoxGame-DeathSwap.jar

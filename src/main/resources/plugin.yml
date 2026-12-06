@@ -1,0 +1,23 @@
+name: MoBoxGame-DeathSwap
+main: org.moboxmc.MoBoxGame.DeathSwap.MoBoxGameDeathSwap
+version: 0.1.0-SNAPSHOT
+api-version: '26.3'
+description: MoBoxGame 死亡交换单房间小游戏
+author: MoBoxMC
+website: https://github.com/MoBoxMC/MoBoxGame-DeathSwap
+load: POSTWORLD
+softdepend: [MoBoxGame-Level, MoBoxGame-VIP]
+
+commands:
+  mobogame-deathswap:
+    description: 死亡交换状态、离场与管理命令
+    usage: /mobogame-deathswap <help|status|leave|start|stop|swap|finish|debug|reload>
+    aliases: [mbds]
+
+permissions:
+  moboxgame.deathswap.play:
+    description: 允许查看死亡交换状态和主动离场
+    default: true
+  moboxgame.deathswap.admin:
+    description: 允许管理死亡交换房间
+    default: op

@@ -1,0 +1,140 @@
+# MoBoxGame-DeathSwap 配置文件
+# 第一次启动时自动释放；后续启动不会覆盖本文件，可保留中文注释和自定义项。
+
+# 配置结构版本，便于后续迁移。
+configVersion: 1
+
+# 当前 Spigot 实例 ID，用于 Lib 日志和跨服消息来源。
+serverId: "deathswap-01"
+
+# 房间与地图标识会写入 MOTD 机器行，不能包含竖线，长度不超过 32。
+room:
+  id: "01"
+  map-id: "deathswap"
+
+# Lib 调试日志开关。
+debug: false
+
+# Lib 跨服消息协议配置；修改 version 或 channel 后需要重启。
+protocol:
+  version: 1
+  channel: "moboxgame:network"
+
+# 消息文件名，必须位于插件数据目录内；修改后需要重启。
+messages:
+  file: "messages.yml"
+
+# 游戏基础规则。
+game:
+  # 开始倒计时所需的最少玩家数。
+  min-players: 4
+  # 单房间最多玩家数。
+  max-players: 12
+  # 达到最低人数后的倒计时秒数，设为 0 会立即开始。
+  countdown-seconds: 30
+  # 游戏中掉线后的重连宽限秒数，超时即淘汰。
+  reconnect-grace-seconds: 180
+
+# 位置交换规则。
+swap:
+  # 开局后的安全时间，期间不触发交换。
+  safe-time-seconds: 120
+  # 每次交换后的随机间隔下限，单位为秒。
+  interval-min-seconds: 60
+  # 每次交换后的随机间隔上限，单位为秒。
+  interval-max-seconds: 120
+  # 交换前多少秒开始标题、音效与聊天倒计时。
+  warning-seconds: 10
+  # 安全时间内是否阻止所有玩家伤害。
+  deny-damage-during-safe-time: true
+  # 交换标题显示时长，单位为游戏刻，20 刻约等于 1 秒。
+  title:
+    fade-in-ticks: 5
+    stay-ticks: 30
+    fade-out-ticks: 10
+
+# 房间生命周期。
+lifecycle:
+  # 产生胜负后的结算展示时间。
+  ending-seconds: 10
+  # 结算结束、返回大厅消息发出后，房间重置等待时间。
+  reset-seconds: 5
+
+# 游戏场地。
+arena:
+  # 单房间只会修改这个世界，不会遍历所有世界。
+  world: "world"
+  # 开局散布中心点；x/z 会自动加 0.5 对齐方块中心。
+  center:
+    x: 0
+    y: 100
+    z: 0
+  # 玩家围绕中心生成的半径。
+  spawn-radius: 12
+  # true 时使用最高方块上方作为落点；false 时使用 center.y。
+  find-safe-y: true
+  # 等待区；默认为世界出生点上方。
+  waiting-spawn:
+    use-world-spawn: true
+    x: 0
+    y: 100
+    z: 0
+
+# 世界规则控制。插件停用时会尽量恢复启动时读取到的原值。
+world:
+  # 游戏运行且安全时间结束后是否开放 PvP。
+  pvp-during-running: true
+  # 等待阶段难度。
+  waiting-difficulty: "PEACEFUL"
+  # 游戏阶段难度。
+  running-difficulty: "HARD"
+  # 只列出第一版明确管理的规则。
+  game-rules:
+    advance-time: false
+    advance-weather: false
+    spawn-mobs: false
+    entity-drops: true
+    mob-griefing: false
+    fall-damage: true
+    natural-regeneration: true
+    keep-inventory: true
+    show-death-messages: true
+    immediate-respawn: false
+
+# 音效使用 Spigot 1.21+ 的字符串音效键；留空可关闭对应音效。
+sounds:
+  warning: "block.note_block.pling"
+  countdown: "block.note_block.hat"
+  swapped: "entity.enderman.teleport"
+  death: "entity.player.hurt"
+  winner: "entity.player.levelup"
+
+# 积分结算。
+points:
+  # 是否接入 MoBoxGame-Level；未安装时不会扣除或补发积分。
+  enabled: true
+  # 完成一局的基础积分。
+  participation: 5
+  # 每击杀一名玩家的积分。
+  per-kill: 5
+  # 获胜者额外积分。
+  winner: 20
+  # 是否使用 MoBoxGame-VIP 的倍率 API。
+  vip-multiplier: true
+
+# 基于 MoBoxGame-Lib MotdCodec 的状态广播。
+motd:
+  # 是否修改服务器 MOTD。
+  enabled: true
+  # 是否在第二行写入 MBG 机器行；关闭后仅显示人类可读状态。
+  machine-line-enabled: true
+
+# 与 Proxy / 其他插件的集成。
+integration:
+  # 是否发送 Lib GAME_FINISHED 消息。
+  game-finished: true
+  # 是否通过 Lib RETURN_TO_LOBBY 消息让玩家回到大厅。
+  return-to-lobby:
+    enabled: true
+    # 写入 ReturnToLobbyPayload.reason 的原因标识。
+    reason: "deathswap-finished"
