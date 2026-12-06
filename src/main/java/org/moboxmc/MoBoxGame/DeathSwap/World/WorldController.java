@@ -7,32 +7,33 @@ import org.bukkit.World;
 import org.moboxmc.MoBoxGame.DeathSwap.Config.DeathSwapSettings;
 import org.moboxmc.MoBoxGame.Lib.Platform.LibLogger;
 
+import java.lang.reflect.Method;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Random;
 
 /**
  * 单房间世界规则和出生点控制。
+ *
+ * GameRule 只通过字符串 API 或反射访问，不直接引用版本相关常量。
  */
 public final class WorldController {
     private final World world;
     private final LibLogger logger;
     private final Random random;
+    private final Method stringGetRuleMethod;
+    private final Method stringSetRuleMethod;
+    private final Method typedGetRuleMethod;
+    private final Method typedSetRuleMethod;
+    private final Method gameRuleGetByNameMethod;
+    private final Map<String,String> resolvedRuleNames;
+    private final Map<String,String> originalRuleValues;
     private volatile DeathSwapSettings settings;
 
     private boolean originalPvp;
     private Difficulty originalDifficulty;
-    private Boolean originalAdvanceTime;
-    private Boolean originalAdvanceWeather;
-    private Boolean originalSpawnMobs;
-    private Boolean originalEntityDrops;
-    private Boolean originalMobGriefing;
-    private Boolean originalFallDamage;
-    private Boolean originalNaturalRegeneration;
-    private Boolean originalKeepInventory;
-    private Boolean originalShowDeathMessages;
-    private Boolean originalImmediateRespawn;
-    private Boolean originalPvpRule;
 
     public WorldController(World world,LibLogger logger,DeathSwapSettings settings) {
         if (world == null) {
@@ -42,23 +43,38 @@ public final class WorldController {
         this.logger = logger;
         this.settings = settings;
         this.random = new Random();
+        this.stringGetRuleMethod = findMethod(World.class,"getGameRuleValue",String.class);
+        this.stringSetRuleMethod = findMethod(World.class,"setGameRuleValue",String.class,String.class);
+        this.typedGetRuleMethod = findMethod(World.class,"getGameRuleValue",GameRule.class);
+        this.typedSetRuleMethod = findMethod(World.class,"setGameRule",GameRule.class,Object.class);
+        this.gameRuleGetByNameMethod = findMethod(GameRule.class,"getByName",String.class);
+        this.resolvedRuleNames = new LinkedHashMap<String,String>();
+        this.originalRuleValues = new LinkedHashMap<String,String>();
         captureOriginal();
     }
 
     private void captureOriginal() {
         originalPvp = world.getPVP();
         originalDifficulty = world.getDifficulty();
-        originalAdvanceTime = world.getGameRuleValue(GameRule.ADVANCE_TIME);
-        originalAdvanceWeather = world.getGameRuleValue(GameRule.ADVANCE_WEATHER);
-        originalSpawnMobs = world.getGameRuleValue(GameRule.SPAWN_MOBS);
-        originalEntityDrops = world.getGameRuleValue(GameRule.ENTITY_DROPS);
-        originalMobGriefing = world.getGameRuleValue(GameRule.MOB_GRIEFING);
-        originalFallDamage = world.getGameRuleValue(GameRule.FALL_DAMAGE);
-        originalNaturalRegeneration = world.getGameRuleValue(GameRule.NATURAL_HEALTH_REGENERATION);
-        originalKeepInventory = world.getGameRuleValue(GameRule.KEEP_INVENTORY);
-        originalShowDeathMessages = world.getGameRuleValue(GameRule.SHOW_DEATH_MESSAGES);
-        originalImmediateRespawn = world.getGameRuleValue(GameRule.IMMEDIATE_RESPAWN);
-        originalPvpRule = world.getGameRuleValue(GameRule.PVP);
+        registerRule(GameRuleCompatibility.ADVANCE_TIME);
+        registerRule(GameRuleCompatibility.ADVANCE_WEATHER);
+        registerRule(GameRuleCompatibility.SPAWN_MOBS);
+        registerRule(GameRuleCompatibility.ENTITY_DROPS);
+        registerRule(GameRuleCompatibility.MOB_GRIEFING);
+        registerRule(GameRuleCompatibility.FALL_DAMAGE);
+        registerRule(GameRuleCompatibility.NATURAL_HEALTH_REGENERATION);
+        registerRule(GameRuleCompatibility.KEEP_INVENTORY);
+        registerRule(GameRuleCompatibility.SHOW_DEATH_MESSAGES);
+        registerRule(GameRuleCompatibility.IMMEDIATE_RESPAWN);
+    }
+
+    private void registerRule(String primaryName) {
+        String resolved = resolveRuleName(primaryName);
+        resolvedRuleNames.put(primaryName,resolved);
+        String value = readRule(resolved);
+        if (value != null) {
+            originalRuleValues.put(primaryName,value);
+        }
     }
 
     public World getWorld() {
@@ -94,16 +110,104 @@ public final class WorldController {
     }
 
     private void applyConfiguredRules() {
-        world.setGameRule(GameRule.ADVANCE_TIME,Boolean.valueOf(settings.isAdvanceTime()));
-        world.setGameRule(GameRule.ADVANCE_WEATHER,Boolean.valueOf(settings.isAdvanceWeather()));
-        world.setGameRule(GameRule.SPAWN_MOBS,Boolean.valueOf(settings.isSpawnMobs()));
-        world.setGameRule(GameRule.ENTITY_DROPS,Boolean.valueOf(settings.isEntityDrops()));
-        world.setGameRule(GameRule.MOB_GRIEFING,Boolean.valueOf(settings.isMobGriefing()));
-        world.setGameRule(GameRule.FALL_DAMAGE,Boolean.valueOf(settings.isFallDamage()));
-        world.setGameRule(GameRule.NATURAL_HEALTH_REGENERATION,Boolean.valueOf(settings.isNaturalRegeneration()));
-        world.setGameRule(GameRule.KEEP_INVENTORY,Boolean.valueOf(settings.isKeepInventory()));
-        world.setGameRule(GameRule.SHOW_DEATH_MESSAGES,Boolean.valueOf(settings.isShowDeathMessages()));
-        world.setGameRule(GameRule.IMMEDIATE_RESPAWN,Boolean.valueOf(settings.isImmediateRespawn()));
+        setRule(GameRuleCompatibility.ADVANCE_TIME,settings.isAdvanceTime());
+        setRule(GameRuleCompatibility.ADVANCE_WEATHER,settings.isAdvanceWeather());
+        setRule(GameRuleCompatibility.SPAWN_MOBS,settings.isSpawnMobs());
+        setRule(GameRuleCompatibility.ENTITY_DROPS,settings.isEntityDrops());
+        setRule(GameRuleCompatibility.MOB_GRIEFING,settings.isMobGriefing());
+        setRule(GameRuleCompatibility.FALL_DAMAGE,settings.isFallDamage());
+        setRule(GameRuleCompatibility.NATURAL_HEALTH_REGENERATION,settings.isNaturalRegeneration());
+        setRule(GameRuleCompatibility.KEEP_INVENTORY,settings.isKeepInventory());
+        setRule(GameRuleCompatibility.SHOW_DEATH_MESSAGES,settings.isShowDeathMessages());
+        setRule(GameRuleCompatibility.IMMEDIATE_RESPAWN,settings.isImmediateRespawn());
+    }
+
+    private void setRule(String primaryName,boolean enabled) {
+        String resolvedName = resolvedRuleNames.get(primaryName);
+        if (resolvedName == null) {
+            resolvedName = primaryName;
+        }
+        if (!writeRule(resolvedName,String.valueOf(enabled))) {
+            logger.warn("服务端不支持 GameRule " + resolvedName + "，已跳过该规则");
+        }
+    }
+
+    private String resolveRuleName(String primaryName) {
+        String[] candidates = GameRuleCompatibility.candidates(primaryName);
+        for (int i = 0; i < candidates.length; i++) {
+            try {
+                if (world.isGameRule(candidates[i])) {
+                    return candidates[i];
+                }
+            } catch (RuntimeException exception) {
+                logger.warn("检查 GameRule " + candidates[i] + " 失败：" + exception.getMessage());
+            }
+        }
+        return candidates.length == 0 ? primaryName : candidates[0];
+    }
+
+    private String readRule(String ruleName) {
+        if (stringGetRuleMethod != null) {
+            try {
+                Object value = stringGetRuleMethod.invoke(world,ruleName);
+                return value == null ? null : String.valueOf(value);
+            } catch (Exception exception) {
+                logger.debug("字符串 GameRule 读取失败：" + ruleName + " / " + exception.getMessage());
+            }
+        }
+        Object rule = resolveGameRuleObject(ruleName);
+        if (rule != null && typedGetRuleMethod != null) {
+            try {
+                Object value = typedGetRuleMethod.invoke(world,rule);
+                return value == null ? null : String.valueOf(value);
+            } catch (Exception exception) {
+                logger.warn("GameRule 读取失败：" + ruleName + " / " + exception.getMessage());
+            }
+        }
+        return null;
+    }
+
+    private boolean writeRule(String ruleName,String value) {
+        if (stringSetRuleMethod != null) {
+            try {
+                Object result = stringSetRuleMethod.invoke(world,ruleName,value);
+                if (!(result instanceof Boolean) || ((Boolean)result).booleanValue()) {
+                    return true;
+                }
+            } catch (Exception exception) {
+                logger.debug("字符串 GameRule 写入失败：" + ruleName + " / " + exception.getMessage());
+            }
+        }
+        Object rule = resolveGameRuleObject(ruleName);
+        if (rule != null && typedSetRuleMethod != null) {
+            try {
+                Object result = typedSetRuleMethod.invoke(world,rule,Boolean.valueOf(value));
+                return !(result instanceof Boolean) || ((Boolean)result).booleanValue();
+            } catch (Exception exception) {
+                logger.warn("GameRule 写入失败：" + ruleName + " / " + exception.getMessage());
+            }
+        }
+        return false;
+    }
+
+    private Object resolveGameRuleObject(String ruleName) {
+        if (gameRuleGetByNameMethod == null) {
+            return null;
+        }
+        try {
+            return gameRuleGetByNameMethod.invoke(null,ruleName);
+        } catch (Exception exception) {
+            logger.debug("GameRule 对象解析失败：" + ruleName + " / " + exception.getMessage());
+            return null;
+        }
+    }
+
+    private Method findMethod(Class<?> type,String name,Class<?>... parameterTypes) {
+        try {
+            return type.getMethod(name,parameterTypes);
+        } catch (NoSuchMethodException exception) {
+            return null;
+        }
     }
 
     private void setDifficulty(String name,Difficulty fallback) {
@@ -120,7 +224,6 @@ public final class WorldController {
 
     private void setPvp(boolean enabled) {
         world.setPVP(enabled);
-        world.setGameRule(GameRule.PVP,Boolean.valueOf(enabled));
     }
 
     public Location waitingSpawn() {
@@ -163,22 +266,11 @@ public final class WorldController {
         if (originalDifficulty != null) {
             world.setDifficulty(originalDifficulty);
         }
-        restore(GameRule.ADVANCE_TIME,originalAdvanceTime);
-        restore(GameRule.ADVANCE_WEATHER,originalAdvanceWeather);
-        restore(GameRule.SPAWN_MOBS,originalSpawnMobs);
-        restore(GameRule.ENTITY_DROPS,originalEntityDrops);
-        restore(GameRule.MOB_GRIEFING,originalMobGriefing);
-        restore(GameRule.FALL_DAMAGE,originalFallDamage);
-        restore(GameRule.NATURAL_HEALTH_REGENERATION,originalNaturalRegeneration);
-        restore(GameRule.KEEP_INVENTORY,originalKeepInventory);
-        restore(GameRule.SHOW_DEATH_MESSAGES,originalShowDeathMessages);
-        restore(GameRule.IMMEDIATE_RESPAWN,originalImmediateRespawn);
-        restore(GameRule.PVP,originalPvpRule);
-    }
-
-    private void restore(GameRule<Boolean> rule,Boolean value) {
-        if (value != null) {
-            world.setGameRule(rule,value);
+        for (Map.Entry<String,String> entry : originalRuleValues.entrySet()) {
+            String resolvedName = resolvedRuleNames.get(entry.getKey());
+            if (resolvedName != null) {
+                writeRule(resolvedName,entry.getValue());
+            }
         }
     }
 }
