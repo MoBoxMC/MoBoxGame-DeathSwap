@@ -2,10 +2,10 @@
 # 第一次启动时自动释放；后续启动不会覆盖本文件，可保留中文注释和自定义项。
 
 # 配置结构版本，便于后续迁移。
-configVersion: 1
+config-version: 1
 
 # 当前 Spigot 实例 ID，用于 Lib 日志和跨服消息来源。
-serverId: "deathswap-01"
+server-id: "deathswap-01"
 
 # 房间与地图标识会写入 MOTD 机器行，不能包含竖线，长度不超过 32。
 room:
@@ -140,6 +140,9 @@ integration:
   game-finished: true
   # 是否接收 Lib PLAYER_LEAVE_GAME 主动离开游戏消息。
   player-leave-game: true
+  # 兼容窗口：协议 1 允许旧 Proxy 的 PLAYER_LEAVE_GAME 不带 matchId。
+  # 所有 Proxy 升级到携带 matchId 后，或协议升到 2 时，应改为 false。
+  player-leave-game-allow-missing-match-id: true
   # 是否通过 Lib RETURN_TO_LOBBY 消息让玩家回到大厅。
   return-to-lobby:
     enabled: true

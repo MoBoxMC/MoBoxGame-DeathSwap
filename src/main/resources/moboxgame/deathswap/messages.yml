@@ -2,7 +2,7 @@
 # 支持 & 颜色代码、{0} 位置参数和 {name} 命名参数。
 # 所有玩家可见文本均在此维护；修改后可由 /mbds reload 热重载。
 
-prefix: "&b[死亡交换] &r"
+prefix: "&b[MoBoxGame] &r"
 
 general:
   no-permission: "&c你没有执行这个操作的权限"

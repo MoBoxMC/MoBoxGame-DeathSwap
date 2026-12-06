@@ -3,16 +3,16 @@ package org.moboxmc.MoBoxGame.DeathSwap;
 import org.bukkit.World;
 import org.bukkit.command.PluginCommand;
 import org.bukkit.plugin.java.JavaPlugin;
-import org.moboxmc.MoBoxGame.DeathSwap.command.DeathSwapCommand;
-import org.moboxmc.MoBoxGame.DeathSwap.config.DeathSwapSettings;
-import org.moboxmc.MoBoxGame.DeathSwap.game.GameManager;
-import org.moboxmc.MoBoxGame.DeathSwap.integration.GameMessageHandler;
-import org.moboxmc.MoBoxGame.DeathSwap.integration.LevelPointService;
-import org.moboxmc.MoBoxGame.DeathSwap.integration.ProxyBridge;
-import org.moboxmc.MoBoxGame.DeathSwap.integration.VipMultiplierService;
-import org.moboxmc.MoBoxGame.DeathSwap.listener.GameListener;
-import org.moboxmc.MoBoxGame.DeathSwap.motd.MotdService;
-import org.moboxmc.MoBoxGame.DeathSwap.world.WorldController;
+import org.moboxmc.MoBoxGame.DeathSwap.Command.DeathSwapCommand;
+import org.moboxmc.MoBoxGame.DeathSwap.Config.DeathSwapSettings;
+import org.moboxmc.MoBoxGame.DeathSwap.Game.GameManager;
+import org.moboxmc.MoBoxGame.DeathSwap.Integration.GameMessageHandler;
+import org.moboxmc.MoBoxGame.DeathSwap.Integration.LevelPointService;
+import org.moboxmc.MoBoxGame.DeathSwap.Integration.ProxyBridge;
+import org.moboxmc.MoBoxGame.DeathSwap.Integration.VipMultiplierService;
+import org.moboxmc.MoBoxGame.DeathSwap.Listener.GameListener;
+import org.moboxmc.MoBoxGame.DeathSwap.Motd.MotdService;
+import org.moboxmc.MoBoxGame.DeathSwap.World.WorldController;
 import org.moboxmc.MoBoxGame.Lib.Config.ConfigException;
 import org.moboxmc.MoBoxGame.Lib.Config.YamlConfigService;
 import org.moboxmc.MoBoxGame.Lib.MoBoxGameLib;
@@ -54,7 +54,7 @@ public final class MoBoxGameDeathSwap extends JavaPlugin {
             LevelPointService levelPointService = new LevelPointService(this,platform.getLogger());
             VipMultiplierService vipMultiplierService = new VipMultiplierService(this,platform.getLogger());
             motdService = new MotdService(lib.getMotdCodec(),lib.getMessages(),platform.getLogger(),settings);
-            gameManager = new GameManager(this,lib.getMessages(),platform.getScheduler(),platform.getLogger(),
+            gameManager = new GameManager(lib.getMessages(),platform.getScheduler(),platform.getLogger(),
                     worldController,motdService,proxyBridge,levelPointService,vipMultiplierService,settings);
             GameMessageHandler messageHandler = new GameMessageHandler(gameManager,lib.getPayloadCodec(),platform.getLogger());
             lib.getMessageBus().register(MessageType.PLAYER_CONNECT,messageHandler);
@@ -71,9 +71,10 @@ public final class MoBoxGameDeathSwap extends JavaPlugin {
             gameManager.start();
             platform.getLogger().info("MoBoxGame-DeathSwap 已启用，API 26.3，JDK 17，Lib " + lib.getVersion());
         } catch (Throwable throwable) {
-            getLogger().log(Level.SEVERE,"MoBoxGame-DeathSwap 初始化失败",throwable);
             if (platform != null) {
                 platform.getLogger().error("MoBoxGame-DeathSwap 初始化失败",throwable);
+            } else {
+                getLogger().log(Level.SEVERE,"MoBoxGame-DeathSwap 初始化失败",throwable);
             }
             if (lib != null) {
                 lib.stop();
@@ -116,8 +117,8 @@ public final class MoBoxGameDeathSwap extends JavaPlugin {
             gameManager.reloadWaiting();
             platform.getLogger().info("MoBoxGame-DeathSwap 配置已重新加载");
             return true;
-        } catch (Throwable throwable) {
-            platform.getLogger().error("MoBoxGame-DeathSwap 重载配置失败",throwable);
+        } catch (Exception exception) {
+            platform.getLogger().error("MoBoxGame-DeathSwap 重载配置失败",exception);
             return false;
         }
     }
