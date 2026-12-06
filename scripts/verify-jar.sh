@@ -15,6 +15,10 @@ if grep -q '^org/bukkit/' <<<"$entries"; then
   echo "Spigot API must not be shaded into the plugin JAR" >&2
   exit 1
 fi
+if grep -q '^org/yaml/snakeyaml/' <<<"$entries"; then
+  echo "SnakeYAML must be provided by the relocated shared Lib" >&2
+  exit 1
+fi
 if grep -q '^org/moboxmc/MoBoxGame/Lib/' <<<"$entries"; then
   echo "MoBoxGame-Lib must be provided by the shared plugin, not shaded" >&2
   exit 1

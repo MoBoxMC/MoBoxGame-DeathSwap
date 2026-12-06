@@ -17,7 +17,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\build.ps1 -JavaHome "C:\pa
 
 工作区构建默认使用 `..\.m2repo`。本机默认 JAVA_HOME 不是 JDK 17 时，请显式传入 `-JavaHome`。
 
-本地已验证：JDK 17.0.21.1、18 个单元测试通过、JAR 为 Java 8 字节码且不包含 Lib/Level/VIP/Spigot API。当前缺少 `Spigot-26.3.jar`，真实服务端启动与客户端联调尚未执行。
+本地已验证：JDK 17.0.21.1、18 个单元测试通过、JAR 为 Java 8 字节码且不包含 Lib/Level/VIP/SnakeYAML/Spigot API。当前缺少 `Spigot-26.3.jar`，真实服务端启动与客户端联调尚未执行。
 
 ## 玩法
 

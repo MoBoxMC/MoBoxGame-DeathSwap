@@ -2,7 +2,6 @@ package org.moboxmc.MoBoxGame.DeathSwap.Config;
 
 import org.junit.Test;
 import org.moboxmc.MoBoxGame.Lib.Config.YamlConfig;
-import org.yaml.snakeyaml.Yaml;
 
 import java.io.ByteArrayOutputStream;
 import java.io.InputStream;
@@ -10,7 +9,6 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
-import java.util.Map;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotNull;
@@ -23,10 +21,9 @@ public class ResourceConfigTest {
         assertTrue(yamlText.contains("# MoBoxGame-DeathSwap 配置文件"));
         assertTrue(yamlText.contains("config-version: 1"));
         assertTrue(yamlText.contains("server-id: \"deathswap-01\""));
-        Path temp = Files.createTempFile("deathswap-config-",".yml");
-        Files.write(temp,yamlText.getBytes(StandardCharsets.UTF_8));
+        Path temp = writeTemp("deathswap-config-",yamlText);
         try {
-            YamlConfig config = new YamlConfig(temp,new Yaml());
+            YamlConfig config = new YamlConfig(temp);
             DeathSwapSettings settings = DeathSwapSettings.load(config);
             assertEquals("deathswap-01",settings.getServerId());
             assertEquals(4,settings.getMinPlayers());
@@ -44,10 +41,9 @@ public class ResourceConfigTest {
     @Test(expected = org.moboxmc.MoBoxGame.Lib.Config.ConfigException.class)
     public void maxPlayersBelowMinimumIsRejected() throws Exception {
         String yamlText = resource("moboxgame/deathswap/config.yml").replace("max-players: 12","max-players: 1");
-        Path temp = Files.createTempFile("deathswap-invalid-",".yml");
-        Files.write(temp,yamlText.getBytes(StandardCharsets.UTF_8));
+        Path temp = writeTemp("deathswap-invalid-",yamlText);
         try {
-            YamlConfig config = new YamlConfig(temp,new Yaml());
+            YamlConfig config = new YamlConfig(temp);
             DeathSwapSettings.load(config);
         } finally {
             Files.deleteIfExists(temp);
@@ -58,30 +54,42 @@ public class ResourceConfigTest {
     public void messagesContainCoreKeysAndComments() throws Exception {
         String text = resource("moboxgame/deathswap/messages.yml");
         assertTrue(text.contains("# MoBoxGame-DeathSwap 中文消息文件"));
-        Yaml yaml = new Yaml();
-        Object loaded = yaml.load(text);
-        assertTrue(loaded instanceof Map);
-        Map<?,?> root = (Map<?,?>)loaded;
-        assertTrue("&b[MoBoxGame] &r".equals(root.get("prefix")));
-        assertNotNull(root.get("swap"));
-        assertNotNull(root.get("game"));
+        Path temp = writeTemp("deathswap-messages-",text);
+        try {
+            YamlConfig config = new YamlConfig(temp);
+            assertEquals("&b[MoBoxGame] &r",config.getString("prefix",""));
+            assertTrue(config.contains("swap"));
+            assertTrue(config.contains("game"));
+        } finally {
+            Files.deleteIfExists(temp);
+        }
     }
 
     @Test
-    public void pluginDescriptorTargetsDeathSwapMainClass() throws Exception {
+    public void pluginDescriptorDeclaresSharedDependencies() throws Exception {
         String text = resource("plugin.yml");
-        Yaml yaml = new Yaml();
-        Map<?,?> root = (Map<?,?>)yaml.load(text);
-        assertEquals("MoBoxGame-DeathSwap",root.get("name"));
-        assertEquals("org.moboxmc.MoBoxGame.DeathSwap.MoBoxGameDeathSwap",root.get("main"));
-        assertEquals("26.3",root.get("api-version"));
-        List<?> depend = (List<?>)root.get("depend");
-        assertNotNull(depend);
-        assertTrue(depend.contains("MoBoxGame-Lib"));
-        List<?> softDepend = (List<?>)root.get("softdepend");
-        assertNotNull(softDepend);
-        assertTrue(softDepend.contains("MoBoxGame-Level"));
-        assertTrue(softDepend.contains("MoBoxGame-VIP"));
+        Path temp = writeTemp("deathswap-plugin-",text);
+        try {
+            YamlConfig config = new YamlConfig(temp);
+            assertEquals("MoBoxGame-DeathSwap",config.getString("name",""));
+            assertEquals("org.moboxmc.MoBoxGame.DeathSwap.MoBoxGameDeathSwap",config.getString("main",""));
+            assertEquals("26.3",config.getString("api-version",""));
+            List<String> depend = config.getStringList("depend");
+            assertNotNull(depend);
+            assertTrue(depend.contains("MoBoxGame-Lib"));
+            List<String> softDepend = config.getStringList("softdepend");
+            assertNotNull(softDepend);
+            assertTrue(softDepend.contains("MoBoxGame-Level"));
+            assertTrue(softDepend.contains("MoBoxGame-VIP"));
+        } finally {
+            Files.deleteIfExists(temp);
+        }
+    }
+
+    private Path writeTemp(String prefix,String text) throws Exception {
+        Path temp = Files.createTempFile(prefix,".yml");
+        Files.write(temp,text.getBytes(StandardCharsets.UTF_8));
+        return temp;
     }
 
     private String resource(String name) throws Exception {

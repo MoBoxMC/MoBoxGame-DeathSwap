@@ -46,6 +46,12 @@
             <artifactId>spigot-api</artifactId>
             <version>${spigot.api.version}</version>
             <scope>provided</scope>
+            <exclusions>
+                <exclusion>
+                    <groupId>org.yaml</groupId>
+                    <artifactId>snakeyaml</artifactId>
+                </exclusion>
+            </exclusions>
         </dependency>
 
         <!-- Lib 由独立的 MoBoxGame-Lib 共享插件提供，只用于编译。 -->
@@ -54,6 +60,12 @@
             <artifactId>MoBoxGame-Lib-Spigot</artifactId>
             <version>${moboxgame.lib.version}</version>
             <scope>provided</scope>
+            <exclusions>
+                <exclusion>
+                    <groupId>org.yaml</groupId>
+                    <artifactId>snakeyaml</artifactId>
+                </exclusion>
+            </exclusions>
         </dependency>
 
         <!-- Level/VIP 是可选服务，编译期依赖，不随本插件打包。 -->
