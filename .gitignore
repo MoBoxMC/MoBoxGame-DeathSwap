@@ -1,0 +1,16 @@
+target/
+build/
+out/
+*.class
+*.jar
+*.war
+!libs/*.jar
+.idea/
+*.iml
+.vscode/
+.DS_Store
+Thumbs.db
+*.log
+logs/
+.env
+*.local
